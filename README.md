@@ -1,1 +1,1 @@
-# Ginger-Java-Driver-JDK25
+# Ginger-Java-Driver
