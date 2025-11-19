@@ -22,7 +22,6 @@ import java.awt.Toolkit;
 import java.lang.reflect.InvocationTargetException;
 import javax.swing.JTable;
 import javax.swing.JTree;
-import sun.awt.SunToolkit;
 
 public class WaitForIdle {
 
@@ -119,7 +118,7 @@ public class WaitForIdle {
 	}
 
 	public void DoWaitWaitIdle(String IdleType) {
-		SunToolkit.getDefaultToolkit().sync();
+		Toolkit.getDefaultToolkit().sync();
 		if (mEventQueue == null)
 		{
 			mEventQueue = Toolkit.getDefaultToolkit().getSystemEventQueue();

@@ -62,7 +62,7 @@ public class GingerJavaSocketServer
 	 * @param propertyName
 	 * @param value
 	 * @return	the run result, either "OK<|...>", "Error|...", or "NA"
-	 * @see GridCellSelector
+	 *
 	 */
 	public String runCommand(String input, String command, String locateBy, String locateValue, String propertyName, String value, final boolean waitForIdle)
 	{
@@ -230,13 +230,7 @@ public class GingerJavaSocketServer
 		}
 	}
 
-	/**
-	 * Examines the Ginger protocol formatted input, runs the command and send the result back.
-	 * Does nothing if the client sent a "bye" command.
-	 *
-	 * @param input  the Ginger protocol formatted request sent by the client
-	 * @return  false if the client sent a "bye" command, else true
-	 */
+
 	public void processInput(byte[] bytes)
 	{
 		try
@@ -254,12 +248,7 @@ public class GingerJavaSocketServer
 		}
 	}
 
-	/**
-	 * Sends <code>output</code> through the socket.
-	 * Does nothing if the output is null.
-	 *
-	 * @param command execution output message to send through the socket
-	 */
+
 	public void sendResponse(PayLoad output)
 	{
 		if (m_Socket == null || output == null)

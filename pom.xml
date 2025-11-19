@@ -3,38 +3,40 @@
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
                              http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>com.amdocs.ginger</groupId>
   <artifactId>ginger-java-agent</artifactId>
-  <version>1.6.0</version>
+  <version>1.7.0</version>
   <packaging>jar</packaging>
   <name>GingerJavaAgent</name>
 
   <properties>
-    <maven.compiler.source>1.8</maven.compiler.source>
-    <maven.compiler.target>1.8</maven.compiler.target>
+    <!-- Compile using Java 25 -->
+    <maven.compiler.source>25</maven.compiler.source>
+    <maven.compiler.target>25</maven.compiler.target>
+    <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
 
   <build>
-    <!-- Keep jar name exactly "GingerAgent.jar" -->
     <finalName>GingerAgent</finalName>
 
     <plugins>
-      <!-- Compile for Java 8 -->
+
+      <!-- Java 25 Compiler -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-compiler-plugin</artifactId>
         <version>3.11.0</version>
         <configuration>
-          <source>${maven.compiler.source}</source>
-          <target>${maven.compiler.target}</target>
+          <release>${maven.compiler.release}</release>
           <fork>true</fork>
         </configuration>
       </plugin>
 
-      <!-- Install local JARs from ./libs into local Maven repo (reproducible builds) -->
+      <!-- Install local jars (jsoup.jar, xsoup.jar) -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-install-plugin</artifactId>
@@ -50,9 +52,9 @@
               <artifactId>jsoup</artifactId>
               <version>local</version>
               <packaging>jar</packaging>
-              <generatePom>true</generatePom>
             </configuration>
           </execution>
+
           <execution>
             <id>install-xsoup</id>
             <phase>validate</phase>
@@ -63,13 +65,12 @@
               <artifactId>xsoup</artifactId>
               <version>local</version>
               <packaging>jar</packaging>
-              <generatePom>true</generatePom>
             </configuration>
           </execution>
         </executions>
       </plugin>
 
-      <!-- Shade to produce a fat jar and set Java-agent manifest entries -->
+      <!-- Shade plugin for Java Agent -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-shade-plugin</artifactId>
@@ -85,11 +86,6 @@
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                   <manifestEntries>
-                    <!-- Keep legacy manifest entries similar to Ant build -->
-                    <Manifest-Version>1.0</Manifest-Version>
-                    <Boot-Class-Path>GingerAgent.jar</Boot-Class-Path>
-                    <Trusted-Library>true</Trusted-Library>
-                    <Permissions>all-permissions</Permissions>
 
                     <!-- Java Agent attributes -->
                     <Premain-Class>com.amdocs.ginger.GingerAgent</Premain-Class>
@@ -98,13 +94,12 @@
                     <Can-Retransform-Classes>true</Can-Retransform-Classes>
                     <Can-Set-Native-Method-Prefix>true</Can-Set-Native-Method-Prefix>
 
-                    <!-- Optional: old build had a Main-Class too -->
                     <Main-Class>com.amdocs.ginger.GingerAgent</Main-Class>
 
-                    <!-- Versioning/vendor parity -->
                     <Specification-Title>com.amdocs.ginger.agent</Specification-Title>
-                    <Specification-Version>1.6</Specification-Version>
+                    <Specification-Version>1.7</Specification-Version>
                     <Specification-Vendor>Amdocs</Specification-Vendor>
+
                   </manifestEntries>
                 </transformer>
               </transformers>
@@ -112,32 +107,22 @@
           </execution>
         </executions>
       </plugin>
+
     </plugins>
   </build>
 
   <dependencies>
-    <!-- Use the "pomified" local jars installed during validate -->
     <dependency>
       <groupId>local.libs</groupId>
       <artifactId>jsoup</artifactId>
       <version>local</version>
     </dependency>
+
     <dependency>
       <groupId>local.libs</groupId>
       <artifactId>xsoup</artifactId>
       <version>local</version>
     </dependency>
-
-
-    <dependency>
-      <groupId>com.sun</groupId>
-      <artifactId>tools</artifactId>
-      <version>1.8.0</version>
-      <scope>system</scope>
-      <systemPath>${java.home}/../lib/tools.jar</systemPath>
-    </dependency>
-
-
-
   </dependencies>
+
 </project>

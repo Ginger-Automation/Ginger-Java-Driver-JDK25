@@ -15,19 +15,8 @@ limitations under the License.
 */
 
 package com.amdocs.ginger;
-import java.awt.AWTException;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Container;
-import java.awt.Dialog;
-import java.awt.Frame;
-import java.awt.MouseInfo;
-import java.awt.Point;
-import java.awt.Rectangle;
-import java.awt.Robot;
-import java.awt.TextArea;
+import java.awt.*;
 import javax.swing.JPopupMenu;
-import java.awt.Window;
 import java.awt.event.ActionListener;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -97,7 +86,6 @@ import org.jsoup.select.Elements;
 
 import com.amdocs.ginger.ASCFPack.ASCFHelper;
 
-import sun.awt.SunToolkit;
 
 //TODO:clean up
 
@@ -295,7 +283,7 @@ public class JavaDriver {
 			if (!SwingHelper.isModalDialogShowing())
 			{
 				// 	For any action we push one empty event which should be good for all actions, if nothing in Q there is minimal wait time, if there is it will wait for completion
-				SunToolkit.flushPendingEvents();
+				Toolkit.getDefaultToolkit().sync();
 
 				try
 				{
@@ -305,7 +293,7 @@ public class JavaDriver {
 					if ( mWaitForIdle != null && !"None".equals(mWaitForIdle))
 					{
 						mWaitForIdleHandler.DoWaitWaitIdle(mWaitForIdle);
-						SunToolkit.flushPendingEvents();
+						Toolkit.getDefaultToolkit().sync();
 					}
 				}
 				catch(Exception e)
@@ -324,7 +312,7 @@ public class JavaDriver {
 
 
 		mWaitForIdle = null;
-		SunToolkit.flushPendingEvents();
+		Toolkit.getDefaultToolkit().sync();
 		return response[0];
 	}
 
@@ -1532,8 +1520,10 @@ public class JavaDriver {
 			GingerAgent.WriteLog("\n***************\nTake Screenshot-run in EDT\n***************");
 
 			try {
-				SunToolkit.flushPendingEvents();
-				SunToolkit.executeOnEDTAndWait(sWindow, r);
+				Toolkit.getDefaultToolkit().sync();
+				EventQueue.invokeAndWait(r);
+
+
 
 			} catch (InvocationTargetException e) {
 				GingerAgent.WriteLog("Invocation target exception while starting thread for click-"+e.getMessage());
@@ -2232,22 +2222,20 @@ public class JavaDriver {
 			{
 				GingerAgent.WriteLog("\n***************\nMousePressReleaseComponent-already in EDT\n***************");
 				r.run();
-			}
-			else
-			{
+			}else {
 				GingerAgent.WriteLog("\n***************\nMousePressReleaseComponent-run in EDT\n***************");
 				try {
-					SunToolkit.flushPendingEvents();
-					SunToolkit.executeOnEDTAndWait(c, r);
-
+					Toolkit.getDefaultToolkit().sync();
+					javax.swing.SwingUtilities.invokeAndWait(r);
 				} catch (InvocationTargetException e) {
-					GingerAgent.WriteLog("Invocation target exception while starting thread for click-"+e.getMessage());
+					GingerAgent.WriteLog("Invocation target exception while starting thread for click-" + e.getMessage());
 					e.printStackTrace();
 				} catch (InterruptedException e) {
-					GingerAgent.WriteLog("InterruptedException while starting thread for click-"+e.getMessage());
+					GingerAgent.WriteLog("InterruptedException while starting thread for click-" + e.getMessage());
 					e.printStackTrace();
 				}
 			}
+
 		}
 
 		else
@@ -2367,8 +2355,8 @@ public class JavaDriver {
 				GingerAgent.WriteLog("\n***************\nMousePressAndReleaseComponent-run in EDT\n***************");
 				try {
 					GingerAgent.WriteLog("Inside ");
-					SunToolkit.flushPendingEvents();
-					SunToolkit.executeOnEDTAndWait(c, r);
+					Toolkit.getDefaultToolkit().sync();
+					javax.swing.SwingUtilities.invokeAndWait(r);
 					GingerAgent.WriteLog("After executeOnEDTAndWait");
 
 				} catch (InvocationTargetException e) {
@@ -2453,7 +2441,7 @@ public class JavaDriver {
 			} else {
 				GingerAgent.WriteLog("\n***************\nSendKeys-run in EDT\n***************");
 				try {
-					SunToolkit.executeOnEDTAndWait(c, r);
+					javax.swing.SwingUtilities.invokeAndWait(r);
 				} catch (InvocationTargetException e) {
 					e.printStackTrace();
 				} catch (InterruptedException e) {
@@ -2498,7 +2486,7 @@ public class JavaDriver {
 		{
 			GingerAgent.WriteLog("\n***************\nSendKeyPressRelease-run in EDT\n***************");
 			try {
-				SunToolkit.executeOnEDTAndWait(c, r);
+				javax.swing.SwingUtilities.invokeAndWait(r);
 			} catch (InvocationTargetException e) {
 				e.printStackTrace();
 			} catch (InterruptedException e) {
@@ -2557,8 +2545,8 @@ public class JavaDriver {
 		{
 			GingerAgent.WriteLog("\n***************\nMouseClickComponent-run in EDT\n***************");
 			try {
-				SunToolkit.flushPendingEvents();
-				SunToolkit.executeOnEDTAndWait(c, r);
+				Toolkit.getDefaultToolkit().sync();
+				javax.swing.SwingUtilities.invokeAndWait(r);
 			} catch (InvocationTargetException e) {
 				e.printStackTrace();
 			} catch (InterruptedException e) {
@@ -2619,8 +2607,8 @@ public class JavaDriver {
 		{
 			GingerAgent.WriteLog("\n***************\nMouseClickComponent-run in EDT\n***************");
 			try {
-				SunToolkit.flushPendingEvents();
-				SunToolkit.executeOnEDTAndWait(c, r);
+				Toolkit.getDefaultToolkit().sync();
+				javax.swing.SwingUtilities.invokeAndWait(r);
 			} catch (InvocationTargetException e) {
 				e.printStackTrace();
 			} catch (InterruptedException e) {
@@ -2672,7 +2660,7 @@ public class JavaDriver {
 		{
 			GingerAgent.WriteLog("ContextMenuClickComponent: Scheduling to run in EDT");
 			try {
-				SunToolkit.executeOnEDTAndWait(c, r);
+				javax.swing.SwingUtilities.invokeAndWait(r);
 			} catch (InvocationTargetException e) {
 				e.printStackTrace();
 			} catch (InterruptedException e) {
@@ -3439,10 +3427,10 @@ public class JavaDriver {
 			{
 				try {
 					GingerAgent.WriteLog("\n***************\nClickComponent-run in EDT\n***************");
-					SunToolkit.flushPendingEvents();
+					Toolkit.getDefaultToolkit().sync();
 
 
-					SunToolkit.executeOnEDTAndWait(c, r);
+					javax.swing.SwingUtilities.invokeAndWait(r);
 
 
 
@@ -3677,8 +3665,8 @@ public class JavaDriver {
 				{
 					GingerAgent.WriteLog("\n***************\nrun un EDT\n***************");
 					try {
-						SunToolkit.flushPendingEvents();
-						SunToolkit.executeOnEDTAndWait(jcb, r);
+						Toolkit.getDefaultToolkit().sync();
+						javax.swing.SwingUtilities.invokeAndWait(r);
 					} catch (InvocationTargetException e) {
 						GingerAgent
 								.WriteLog("Invocation target exception while starting thread for click-"
@@ -5448,9 +5436,9 @@ public class JavaDriver {
 		{
 			try {
 				GingerAgent.WriteLog("\n***********\ngetTableCellComponent-run in EDT\n***********");
-				SunToolkit.flushPendingEvents();
+				Toolkit.getDefaultToolkit().sync();
 
-				SunToolkit.executeOnEDTAndWait(table,r);
+				javax.swing.SwingUtilities.invokeAndWait(r);
 
 			} catch (InvocationTargetException e) {
 				GingerAgent.WriteLog("Invocation target exception while starting thread for click-"+e.getMessage());

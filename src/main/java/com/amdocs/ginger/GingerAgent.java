@@ -1,5 +1,5 @@
 /*
-Copyright � 2014-2018 European Support Limited
+Copyright © 2014-2018 European Support Limited
 
 Licensed under the Apache License, Version 2.0 (the "License")
 you may not use this file except in compliance with the License.
@@ -33,13 +33,7 @@ import java.util.Set;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
-/*
-import com.sun.tools.attach.AgentInitializationException;
-import com.sun.tools.attach.AgentLoadException;
-import com.sun.tools.attach.AttachNotSupportedException;
-import com.sun.tools.attach.VirtualMachine;*/
-
-import sun.awt.AppContext;
+import javax.swing.SwingUtilities;
 
 public class GingerAgent {
 
@@ -56,7 +50,7 @@ public class GingerAgent {
     public static String TESTED_APPLICATION_PID;
     private static Instrumentation instrumentation;
 
-    //Main is called when launching as stand alone jar
+    // Main is called when launching as standalone jar
     public static void main(String[] args) {
         validateFolderName();
         if (args.length > 0) {
@@ -65,17 +59,17 @@ public class GingerAgent {
             String GingerJarPath = "";
 
             for (String s : args) {
-                //pulling the args needed for the attaching GingerAgent
+                // pulling the args needed for the attaching GingerAgent
                 if (s.startsWith("PID=")) {
-                    String[] a = s.split("=");
+                    String[] a = s.split("=", 2);
                     PID = a[1];
                 } else if (s.startsWith("AgentJarPath=")) {
-                    String[] a = s.split("=");
+                    String[] a = s.split("=", 2);
                     GingerJarPath = a[1];
-                    continue;//no need to add to AgentArgs
+                    continue; // no need to add to AgentArgs
                 }
 
-                // Pass the args to GingerAgnet load (PID and other will be used for info on console)
+                // Pass the args to GingerAgent load (PID and other will be used for info on console)
                 if (AgentArgs.length() > 0) AgentArgs += ",";
                 AgentArgs += s;
             }
@@ -102,7 +96,7 @@ public class GingerAgent {
         if (args != null && args.length() > 0) {
             String params[] = args.split(",");
 
-            //TODO: use continue and err if param not recorgnized
+            // TODO: use continue and err if param not recognized
             for (String ParamVal : params) {
                 SetParamVal(ParamVal);
             }
@@ -110,9 +104,10 @@ public class GingerAgent {
     }
 
     private static void SetParamVal(String paramVal) {
-        String aParVal[] = paramVal.split("=");
+        String aParVal[] = paramVal.split("=", 2);
 
-        //TODO: add check that there are param=val pair
+        // TODO: add check that there are param=val pair
+        if (aParVal.length < 2) return;
 
         String Param = aParVal[0];
         String Val = aParVal[1];
@@ -127,166 +122,95 @@ public class GingerAgent {
         }
     }
 
-/*    //Attach the GingerAgent to a running JVM process based on proces ID
-    public static void Attach(String GingerAgentJar, String AgentArgs, String PID) {
-        if (validateFolderName()) {
-            try {
-                VirtualMachine vm = VirtualMachine.attach(PID);
-                vm.loadAgent(GingerAgentJar, AgentArgs);
-                vm.detach();
-
-
-            } catch (AttachNotSupportedException e) {
-                // TODO Auto-generated catch block
-                e.printStackTrace();
-            } catch (IOException e) {
-                // TODO Auto-generated catch block
-                e.printStackTrace();
-            } catch (AgentLoadException e) {
-                // TODO Auto-generated catch block
-                e.printStackTrace();
-            } catch (AgentInitializationException e) {
-                // TODO Auto-generated catch block
-                e.printStackTrace();
-            }
-        } else {
+    // Attach the GingerAgent to a running JVM process based on process ID (JDK 9+ / JDK 25 compatible)
+    public static void Attach(String gingerAgentJar, String agentArgs, String pid) {
+        if (!validateFolderName()) {
             System.exit(0);
+            return;
         }
-    }*/
 
-        //Attach the GingerAgent to a running JVM process based on process ID (JDK 8 compatible)
-        public static void Attach(String gingerAgentJar, String agentArgs, String pid) {
-            if (!validateFolderName()) {
-                System.exit(0);
-                return;
-            }
+        try {
+            ensureAttachApiPresent();
+
+            // Load VirtualMachine via reflection to avoid compile-time dependency and to work with modular JDKs
+            ClassLoader cl = ClassLoader.getSystemClassLoader();
+            Class<?> vmClass = Class.forName("com.sun.tools.attach.VirtualMachine", false, cl);
+
+            Method attach = vmClass.getMethod("attach", String.class);
+            Object vm = attach.invoke(null, pid);
 
             try {
-                ensureAttachApiPresent();
-
-                // Load VirtualMachine via reflection to avoid compile-time dependency on tools.jar
-                ClassLoader cl = ClassLoader.getSystemClassLoader();
-                Class<?> vmClass = Class.forName("com.sun.tools.attach.VirtualMachine", false, cl);
-
-                Method attach = vmClass.getMethod("attach", String.class);
-                Object vm = attach.invoke(null, pid);
-
-                try {
-                    Method loadAgent = vmClass.getMethod("loadAgent", String.class, String.class);
-                    loadAgent.invoke(vm, gingerAgentJar, agentArgs);
-                } finally {
-                    Method detach = vmClass.getMethod("detach");
-                    detach.invoke(vm);
-                }
-
-            } catch (InvocationTargetException ite) {
-                // Unwrap exceptions thrown by reflective calls
-                Throwable cause = ite.getCause();
-                if (cause != null) {
-                    System.err.println("Attach API call failed: " + cause.getClass().getName() + ": " + cause.getMessage());
-                    cause.printStackTrace();
-                } else {
-                    ite.printStackTrace();
-                }
-            } catch (Throwable t) {
-                // Matches the spirit of your original catch blocks
-                t.printStackTrace();
-            }
-        }
-
-        /**
-         * Ensures com.sun.tools.attach.VirtualMachine is loadable.
-         * If not, tries to locate and add tools.jar to the system classloader (JDK 8).
-         */
-        private static void ensureAttachApiPresent() throws Exception {
-            if (isAttachApiAvailable()) {
-                return;
+                Method loadAgent = vmClass.getMethod("loadAgent", String.class, String.class);
+                loadAgent.invoke(vm, gingerAgentJar, agentArgs);
+            } finally {
+                Method detach = vmClass.getMethod("detach");
+                detach.invoke(vm);
             }
 
-            File toolsJar = findToolsJar();
-            if (toolsJar == null || !toolsJar.isFile()) {
-                throw new IllegalStateException(
-                        "Could not find tools.jar required for Attach API on JDK 8.\n" +
-                                "Ensure you are running with a full JDK (not a JRE), or set JAVA_HOME/JDK_HOME correctly."
-                );
-            }
-
-            addToSystemClasspath(toolsJar.toURI().toURL());
-
-            // Verify again
-            if (!isAttachApiAvailable()) {
-                throw new IllegalStateException("Attach API still not available after adding tools.jar: " + toolsJar);
-            }
-        }
-
-        private static boolean isAttachApiAvailable() {
-            try {
-                Class.forName("com.sun.tools.attach.VirtualMachine", false, ClassLoader.getSystemClassLoader());
-                return true;
-            } catch (ClassNotFoundException e) {
-                return false;
-            }
-        }
-
-        private static File findToolsJar() {
-            String sep = File.separator;
-
-            List<File> candidates = new ArrayList<>();
-
-            // From java.home
-            String javaHome = System.getProperty("java.home");
-            if (javaHome != null) {
-                File jh = new File(javaHome);
-
-                // Typical when java.home points to JDK: <java.home>/lib/tools.jar
-                candidates.add(new File(jh, "lib" + sep + "tools.jar"));
-
-                // Typical when java.home points to JRE: <java.home>/../lib/tools.jar
-                candidates.add(new File(jh.getParentFile(), "lib" + sep + "tools.jar"));
-            }
-
-            // From environment variables
-            String javaHomeEnv = System.getenv("JAVA_HOME");
-            if (javaHomeEnv != null) {
-                candidates.add(new File(javaHomeEnv, "lib" + sep + "tools.jar"));
-            }
-
-            String jdkHomeEnv = System.getenv("JDK_HOME");
-            if (jdkHomeEnv != null) {
-                candidates.add(new File(jdkHomeEnv, "lib" + sep + "tools.jar"));
-            }
-
-            for (File f : candidates) {
-                if (f != null && f.isFile()) {
-                    return f;
-                }
-            }
-            return null;
-        }
-
-        private static void addToSystemClasspath(URL url) throws Exception {
-            ClassLoader scl = ClassLoader.getSystemClassLoader();
-
-            // JDK 8: System classloader is usually a URLClassLoader and supports addURL via reflection
-            if (scl instanceof URLClassLoader) {
-                Method addURL = URLClassLoader.class.getDeclaredMethod("addURL", URL.class);
-                addURL.setAccessible(true);
-                addURL.invoke(scl, url);
+        } catch (InvocationTargetException ite) {
+            // Unwrap exceptions thrown by reflective calls
+            Throwable cause = ite.getCause();
+            if (cause != null) {
+                System.err.println("Attach API call failed: " + cause.getClass().getName() + ": " + cause.getMessage());
+                cause.printStackTrace();
             } else {
-                // Fallback: set a new context classloader that includes tools.jar
-                URLClassLoader ucl = new URLClassLoader(new URL[]{url}, scl);
-                Thread.currentThread().setContextClassLoader(ucl);
+                ite.printStackTrace();
             }
+        } catch (Exception t) {
+            // Provide helpful diagnostics for modular runtimes
+            System.err.println("Failed to attach and load agent. Reason: " + t.getClass().getName() + " - " + t.getMessage());
+            t.printStackTrace();
+            if (t instanceof ClassNotFoundException) {
+                System.err.println("Attach API not found on the current runtime. On JDK 9+ the attach API lives in the 'jdk.attach' module.");
+                System.err.println("Run with a full JDK or enable the module, for example:");
+                System.err.println("  java --add-modules jdk.attach -jar GingerAgentLauncher.jar");
+                System.err.println("Or run using a JDK (not a JRE) whose jdk.attach module is available.");
+            }
+        }
+    }
 
+    /**
+     * Ensures com.sun.tools.attach.VirtualMachine is loadable.
+     * For JDK 9+ (including JDK 25) the Attach API is provided by the jdk.attach module.
+     * If the class is not found we provide a clear message and fail.
+     */
+    private static void ensureAttachApiPresent() throws Exception {
+        if (isAttachApiAvailable()) {
+            return;
         }
 
+        // On modern JDKs we can't simply add modules programmatically in a supported way.
+        // Provide helpful guidance to user and fail-fast.
+        throw new IllegalStateException(
+                "Attach API (com.sun.tools.attach.VirtualMachine) not available on this runtime.\n" +
+                        "On JDK 9+ the Attach API is provided by the 'jdk.attach' module.\n" +
+                        "Please run with a full JDK where the 'jdk.attach' module is present, or start the JVM with:\n" +
+                        "    --add-modules jdk.attach\n" +
+                        "and ensure you are not using a stripped-down JRE.\n"
+        );
+    }
 
+    private static boolean isAttachApiAvailable() {
+        try {
+            Class.forName("com.sun.tools.attach.VirtualMachine", false, ClassLoader.getSystemClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
 
-        public static String getFolderName(String directoryName) {
+    // The old tools.jar lookup is not relevant on JDK 9+. We keep the helper only for legacy contexts (unused here).
+    private static File findToolsJar() {
+        // not used for modern JDKs; kept for compatibility if you run on very old JDKs.
+        return null;
+    }
+
+    public static String getFolderName(String directoryName) {
         File directory = new File(directoryName);
         //get all the files from a directory
         String rName = null;
         File[] fList = directory.listFiles();
+        if (fList == null) return null;
         for (File file : fList) {
             if (file.getName().contains("hsperfdata_")) {
                 rName = file.getName().toString();
@@ -303,9 +227,15 @@ public class GingerAgent {
 
         String expectedFolderName = "hsperfdata_" + user;
 
-        if (!expectedFolderName.equals(JavaFolderName)) {
+        if (JavaFolderName == null || !expectedFolderName.equals(JavaFolderName)) {
 
-            String Message = "Attach cannot be done!\n For allowing successful attach to process please do the following:\n\n" + "1. Close all running Java Applications\n" + "2. Go to C:\\Users\\" + user + "\\AppData\\Local\\Temp\n" + "3. Find folder name'" + JavaFolderName + "'" + "\n" + "4. Rename the folder name from: " + JavaFolderName + " To: " + expectedFolderName + "\n" + "5. restart all Java processes and try to attach the GingerAgent again\n\n" + "Click 'Yes' to copy this instructions to Clipboard";
+            String Message = "Attach cannot be done!\n For allowing successful attach to process please do the following:\n\n" +
+                    "1. Close all running Java Applications\n" +
+                    "2. Go to C:\\Users\\" + user + "\\AppData\\Local\\Temp\n" +
+                    "3. Find folder name '" + JavaFolderName + "'" + "\n" +
+                    "4. Rename the folder name from: " + JavaFolderName + " To: " + expectedFolderName + "\n" +
+                    "5. restart all Java processes and try to attach the GingerAgent again\n\n" +
+                    "Click 'Yes' to copy these instructions to Clipboard";
 
             int input = JOptionPane.showOptionDialog(null, Message, "Java Folder are not Set", JOptionPane.OK_OPTION, JOptionPane.INFORMATION_MESSAGE, null, null, null);
 
@@ -337,10 +267,9 @@ public class GingerAgent {
     private static void StartGingerAgent() {
 
         // use for wait for idle
-
         try {
 
-            //Define task to be executed on the correct AppContext
+            // Define task to be executed on the EDT (Swing)
             Runnable task = new Runnable() {
 
                 public void run() {
@@ -355,55 +284,12 @@ public class GingerAgent {
                 }
             };
 
-            // We need to search for the correct AppContext to start Ginger Agent, so it will find the correct app window
-            Set<AppContext> apps = AppContext.getAppContexts();
+            // Schedule on EDT using supported API instead of internal sun.* classes
+            SwingUtilities.invokeLater(task);
 
-            boolean bFound = false;
-            for (AppContext app : apps) {
-                bFound = IsThreadGoupToAttach(app);
-
-                if (bFound) {
-                    sun.awt.SunToolkit.invokeLaterOnAppContext(app, task);
-                    break;
-                }
-            }
         } catch (Exception ex) {
             ex.printStackTrace();
         }
-    }
-
-    private static boolean IsThreadGoupToAttach(AppContext app) {
-
-        //TODO: need to find a way to return true on good AppContext: should work on JNPL like CRM, stand alone and for Applet
-        // any changes in this fund please validate on all 3: Stand-alone, JNLP and Applet
-
-        String threadGroupName = app.getThreadGroup().getName();
-
-        Boolean bFound = true;
-        if ("main".equals(threadGroupName)) {
-            bFound = false;
-        }
-
-        if ("Plugin Thread Group".equals(threadGroupName)) {
-            bFound = false;
-        }
-
-        if ("javawsSecurityThreadGroup".equals(threadGroupName)) {
-            bFound = false;
-        }
-
-        // JAVAWS - JNLP
-        if ("javawsApplicationThreadGroup".equals(threadGroupName)) {
-            bFound = true;
-        }
-
-        // Stand alone app
-        if ("system".equals(threadGroupName)) {
-            bFound = true;
-        }
-        if (bFound) {
-        }
-        return bFound;
     }
 
     public static void WriteLog(String TXT) {
@@ -463,8 +349,8 @@ public class GingerAgent {
         String GingerJarPath = "";
         try {
             GingerJarPath = new File(".").getCanonicalPath();
-            GingerJarPath = GingerJarPath + "\\GingerAgent.jar";
-            //TODO: mark it red + message
+            GingerJarPath = GingerJarPath + File.separator + "GingerAgent.jar";
+            // TODO: mark it red + message
         } catch (Exception e) {
             // TODO Auto-generated catch block
             e.printStackTrace();

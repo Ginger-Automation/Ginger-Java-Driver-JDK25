@@ -18,11 +18,7 @@ package com.amdocs.ginger;
 import java.io.UnsupportedEncodingException;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.Charset;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public class PayLoad {
 
@@ -72,7 +68,7 @@ public class PayLoad {
 
     public String GetHexString()
     {
-        String hexStr=javax.xml.bind.DatatypeConverter.printHexBinary(mBuffer);
+        String hexStr = HexFormat.of().formatHex(mBuffer);
 
         return hexStr;
     }
@@ -81,8 +77,7 @@ public class PayLoad {
     {
         GingerAgent.WriteLog("Start GetPayLoadFromHexString::" + hexStr);
 
-        byte[] responseBytes=javax.xml.bind.DatatypeConverter.parseHexBinary(hexStr);
-
+        byte[] responseBytes = HexFormat.of().parseHex(hexStr);
         GingerAgent.WriteLog("Inside GetPayLoadFromHexString");
 
         return new PayLoad(responseBytes);
