@@ -29,8 +29,10 @@ import java.awt.event.InputEvent;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -406,51 +408,35 @@ public class SwingHelper implements IXPath {
 		return Titlelist;
 	}
 
-	public static Window[] GetAllWindowsByReflection() // catch also blocking window(Security, Update...)
-	{
-		List<Window> list = new ArrayList<>();
-		try {
-			Method mGetAllWindows = Window.class.getDeclaredMethod("getAllWindows"); // no param types
-			mGetAllWindows.setAccessible(true);
 
-			@SuppressWarnings("unchecked")
-			List<Window> allWindows = (List<Window>) mGetAllWindows.invoke(null);
-
-			// Iterate directly over the list; filter just in case
-			for (Object wnd : allWindows) {
-				if (wnd instanceof Window) {
-					list.add((Window) wnd);
-				}
-			}
-		} catch (Exception err) {
-			err.printStackTrace();
+		/** Returns all AWT/Swing windows created by this JVM (owned + ownerless). */
+		public static Window[] GetAllWindowsByReflection() {
+			// Public, supported API since Java 6+
+			return Window.getWindows(); // includes invisible windows too
 		}
-		return list.toArray(new Window[0]);
-	}
 
-
-	/*public static Window[] GetAllWindowsByReflection()//catch also blocking window(Security, Update...)
-	{
-		List<Window> list = new ArrayList<Window>();
-		Class<Window> cls = Window.class;
-		IdentityArrayList<Window>  AllWindows = new IdentityArrayList<Window>();
-		Method mGetAllWindows;
-		try {
-			mGetAllWindows = cls.getDeclaredMethod("getAllWindows",null);
-			mGetAllWindows.setAccessible(true);
-			AllWindows = (IdentityArrayList<Window>) mGetAllWindows.invoke(null);
-			for (Object wnd : AllWindows.toArray()) {
-				if (wnd instanceof Window)
-				{
-					list.add((Window)wnd);
-				}
-			}
-		} catch (Exception err) {
-			// TODO Auto-generated catch block
-			err.printStackTrace();
+		/** Returns all *visible* windows (useful to ignore undisplayed shells). */
+		public static List<Window> getVisibleWindows() {
+			return Arrays.stream(Window.getWindows())
+					.filter(Window::isShowing)   // same thread/app context
+					.collect(Collectors.toList());
 		}
-		return list.toArray(new Window[list.size()]);
-	}*/
+
+		/** Returns currently visible modal dialogs (i.e., “blocking” app windows). */
+		public static List<Dialog> getBlockingDialogs() {
+			return Arrays.stream(Window.getWindows())
+					.filter(w -> w instanceof Dialog)
+					.map(w -> (Dialog) w)
+					.filter(d -> d.isModal() && d.isShowing())
+					.collect(Collectors.toList());
+		}
+
+		/** Returns ownerless windows only (splash screens, tool windows, etc.). */
+		public static Window[] getOwnerlessWindows() {
+			return Window.getOwnerlessWindows();
+		}
+
+
 	public List<String> GetWindowTitle() {
 		GingerAgent.WriteLog("GetWindowTitle");
 		List<String> list = new ArrayList<String>();

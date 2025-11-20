@@ -20,17 +20,10 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.StringSelection;
 import java.io.File;
-import java.io.IOException;
 import java.lang.instrument.Instrumentation;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.net.URL;
-import java.net.URLClassLoader;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Set;
-
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -69,7 +62,6 @@ public class GingerAgent {
                     continue; // no need to add to AgentArgs
                 }
 
-                // Pass the args to GingerAgent load (PID and other will be used for info on console)
                 if (AgentArgs.length() > 0) AgentArgs += ",";
                 AgentArgs += s;
             }
@@ -122,7 +114,6 @@ public class GingerAgent {
         }
     }
 
-    // Attach the GingerAgent to a running JVM process based on process ID (JDK 9+ / JDK 25 compatible)
     public static void Attach(String gingerAgentJar, String agentArgs, String pid) {
         if (!validateFolderName()) {
             System.exit(0);
@@ -132,7 +123,6 @@ public class GingerAgent {
         try {
             ensureAttachApiPresent();
 
-            // Load VirtualMachine via reflection to avoid compile-time dependency and to work with modular JDKs
             ClassLoader cl = ClassLoader.getSystemClassLoader();
             Class<?> vmClass = Class.forName("com.sun.tools.attach.VirtualMachine", false, cl);
 
@@ -169,11 +159,6 @@ public class GingerAgent {
         }
     }
 
-    /**
-     * Ensures com.sun.tools.attach.VirtualMachine is loadable.
-     * For JDK 9+ (including JDK 25) the Attach API is provided by the jdk.attach module.
-     * If the class is not found we provide a clear message and fail.
-     */
     private static void ensureAttachApiPresent() throws Exception {
         if (isAttachApiAvailable()) {
             return;
@@ -199,9 +184,7 @@ public class GingerAgent {
         }
     }
 
-    // The old tools.jar lookup is not relevant on JDK 9+. We keep the helper only for legacy contexts (unused here).
     private static File findToolsJar() {
-        // not used for modern JDKs; kept for compatibility if you run on very old JDKs.
         return null;
     }
 
@@ -250,14 +233,12 @@ public class GingerAgent {
         return true;
     }
 
-    // agentmain is called after the GingerAgent is attached to the JVM
     public static void agentmain(String args, Instrumentation inst) {
         ParseArgs(args);
         instrumentation = inst;
         StartGingerAgent();
     }
 
-    // premain is called when GingerAgent is part of the app launch using -javaagent
     public static void premain(String args, Instrumentation inst) {
         ParseArgs(args);
         instrumentation = inst;
@@ -268,8 +249,6 @@ public class GingerAgent {
 
         // use for wait for idle
         try {
-
-            // Define task to be executed on the EDT (Swing)
             Runnable task = new Runnable() {
 
                 public void run() {
@@ -277,14 +256,9 @@ public class GingerAgent {
                     if (SHOW_AGENT) ShowAgent();
                     StartServer();
 
-                    // use later for instrumentation
-//	        		 ClassLogger transformer = new ClassLogger();
-//		     	     instrumentation.addTransformer(transformer, true);
-//
                 }
             };
 
-            // Schedule on EDT using supported API instead of internal sun.* classes
             SwingUtilities.invokeLater(task);
 
         } catch (Exception ex) {

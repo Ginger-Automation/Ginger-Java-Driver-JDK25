@@ -21,7 +21,7 @@
   </properties>
 
   <build>
-    <finalName>GingerAgent</finalName>
+    <finalName>JavaAgent_V25</finalName>
 
     <plugins>
 
