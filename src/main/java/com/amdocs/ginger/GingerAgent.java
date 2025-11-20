@@ -30,7 +30,7 @@ import javax.swing.SwingUtilities;
 
 public class GingerAgent {
 
-    public static final String GINGER_JAVA_AGENT_VERSION = "2024.1.0.0";
+    public static final String GINGER_JAVA_AGENT_VERSION = "2025.5 Official";
 
     private static Thread t1 = null;
     private static Instrumentation mInstrumentation = null;
